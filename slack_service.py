@@ -5,6 +5,7 @@ import time
 
 import httpx
 from fastapi import BackgroundTasks, FastAPI, HTTPException, Request, Response
+from mangum import Mangum
 from slack_sdk.signature import SignatureVerifier
 from slack_sdk.web.async_client import AsyncWebClient
 
@@ -141,3 +142,5 @@ async def slack_events(request: Request, background_tasks: BackgroundTasks):
     print(f"✅ [Handler] Responding to Slack in {duration:.2f} seconds.")
     # Return a 200 OK response to Slack immediately
     return {"status": "ok"}
+
+handler = Mangum(app)
