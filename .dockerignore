@@ -1,0 +1,20 @@
+# Ignore the virtual environment
+venv
+
+# Ignore Python cache files
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+
+# Ignore Git directory
+.git
+.gitignore
+
+# Ignore IDE-specific files
+.vscode/
+.idea/
+
+# Ignore Docker files themselves
+Dockerfile
+.dockerignore
