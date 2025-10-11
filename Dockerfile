@@ -1,14 +1,11 @@
-FROM python:3.11-slim
+FROM public.ecr.aws/lambda/python:3.11
 
-WORKDIR /app
+# Copy function code
+COPY . ${LAMBDA_TASK_ROOT}
 
-
+# Install dependencies
 COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
 
-RUN pip install --no-cache-dir --trusted-host pypi.python.org -r requirements.txt
-
-COPY . .
-
-EXPOSE 3000
-
-CMD ["uvicorn", "slack_service:app", "--host", "0.0.0.0", "--port", "3000", "--workers", "4"]
+# Command for Lambda to use your handler
+CMD ["slack_service.handler"]
