@@ -6,16 +6,16 @@ import time
 import httpx
 from fastapi import BackgroundTasks, FastAPI, HTTPException, Request, Response
 from mangum import Mangum
+from slack_sdk import WebClient
 from slack_sdk.signature import SignatureVerifier
-from slack_sdk.web.async_client import AsyncWebClient
 
 app = FastAPI()
 SLACK_BOT_TOKEN = os.environ.get("SLACK_BOT_TOKEN")
 SLACK_SIGNING_SECRET = os.environ.get("SLACK_SIGNING_SECRET")
-async_slack_client = AsyncWebClient(token=SLACK_BOT_TOKEN)
+slack_client = WebClient(token=SLACK_BOT_TOKEN)
 signature_verifier = SignatureVerifier(SLACK_SIGNING_SECRET)
 
-async def process_event_async(event: dict, bot_user_id: str):
+def process_event_async(event: dict, bot_user_id: str):
     """
     This function handles the core logic asynchronously in the background.
     """
@@ -30,8 +30,7 @@ async def process_event_async(event: dict, bot_user_id: str):
     message_ts = None
     try:
         print("✅ [Background] Attempting to post 'Thinking...' message.")
-        # 'await' is used for network calls with the async client
-        initial_response = await async_slack_client.chat_postMessage(
+        initial_response = slack_client.chat_postMessage(
             channel=channel_id,
             text="🧠 Thinking...",
             thread_ts=thread_ts
@@ -43,10 +42,9 @@ async def process_event_async(event: dict, bot_user_id: str):
         payload = {"query": user_text}
         headers = {"Content-Type": "application/json"}
 
-        # Use httpx.AsyncClient for non-blocking HTTP requests
-        async with httpx.AsyncClient() as client:
-            api_response = await client.post(rag_api_url, json=payload, headers=headers, timeout=60)
-            api_response.raise_for_status() # Raise an error for bad responses (4xx or 5xx)
+        with httpx.Client() as client:
+            api_response = client.post(rag_api_url, json=payload, headers=headers, timeout=60)
+            api_response.raise_for_status()
 
         print("✅ [Background] Received response.")
         response_data = api_response.json()
@@ -62,7 +60,7 @@ async def process_event_async(event: dict, bot_user_id: str):
             llm_answer = "I received a response, but it was empty. Could you please rephrase?"
 
         print("✅ [Background] Attempting to update message with final answer.")
-        await async_slack_client.chat_update(
+        slack_client.chat_update(
             channel=channel_id,
             ts=message_ts,
             text=llm_answer
@@ -73,19 +71,19 @@ async def process_event_async(event: dict, bot_user_id: str):
         print(f"❌ [Background] API request failed: {e}")
         error_message = "😵 Sorry, I couldn't reach my knowledge base. Please check the connection and try again."
         if message_ts:
-            await async_slack_client.chat_update(channel=channel_id, ts=message_ts, text=error_message)
+            slack_client.chat_update(channel=channel_id, ts=message_ts, text=error_message)
 
     except (ValueError, KeyError, json.JSONDecodeError) as e:
         print(f"❌ [Background] Failed to parse API response: {e}")
         error_message = "😵 Sorry, I received a response I couldn't understand. The API format might have changed."
         if message_ts:
-            await async_slack_client.chat_update(channel=channel_id, ts=message_ts, text=error_message)
+            slack_client.chat_update(channel=channel_id, ts=message_ts, text=error_message)
 
     except Exception as e:
         print(f"❌ [Background] An unexpected error occurred: {e}")
         if message_ts:
             error_message = "😵 Sorry, I ran into an unexpected problem. Please try again."
-            await async_slack_client.chat_update(
+            slack_client.chat_update(
                 channel=channel_id,
                 ts=message_ts,
                 text=error_message
